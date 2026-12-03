@@ -8,16 +8,7 @@ export const CONFIG = { siteKey: "sk-parity", endpoint: "https://jamwidgets.test
 /** The message the error-path response carries; every layer must surface it. */
 export const SERVER_ERROR = "Rejected by the parity test server";
 
-export type Widget =
-  | "subscribe"
-  | "form"
-  | "waitlist"
-  | "feedback"
-  | "comments"
-  | "reactions"
-  | "views"
-  | "poll"
-  | "announcements";
+export type Widget = "subscribe" | "form" | "waitlist" | "feedback" | "comments" | "reactions" | "views" | "poll" | "announcements";
 
 export interface WidgetCase {
   widget: Widget;

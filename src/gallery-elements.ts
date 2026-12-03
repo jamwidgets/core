@@ -31,11 +31,7 @@ const styles = `
 
 const HTMLElementBase = (globalThis.HTMLElement ?? class {}) as typeof HTMLElement;
 
-function image(
-  photo: GalleryPhoto,
-  className?: string,
-  galleryDecorative = false,
-): HTMLImageElement {
+function image(photo: GalleryPhoto, className?: string, galleryDecorative = false): HTMLImageElement {
   const img = document.createElement("img");
   const variants = [...photo.variants].sort((a, b) => a.width - b.width);
   const fallback = variants.at(-1);
@@ -66,7 +62,7 @@ abstract class GalleryElement extends HTMLElementBase {
   disconnectedCallback() {
     this.generation += 1;
   }
-  attributeChangedCallback(name: string, previous: string | null, value: string | null) {
+  attributeChangedCallback(_name: string, previous: string | null, value: string | null) {
     if (previous !== value && this.isConnected && this.root) this.reload();
   }
   protected reload() {
@@ -75,12 +71,22 @@ abstract class GalleryElement extends HTMLElementBase {
     this.loading();
     void this.load(generation);
   }
-  protected advanceGeneration() { return ++this.generation; }
-  protected get currentGeneration() { return this.generation; }
-  protected isCurrent(generation: number) { return this.isConnected && generation === this.generation; }
+  protected advanceGeneration() {
+    return ++this.generation;
+  }
+  protected get currentGeneration() {
+    return this.generation;
+  }
+  protected isCurrent(generation: number) {
+    return this.isConnected && generation === this.generation;
+  }
 
-  protected get siteKey() { return this.getAttribute("site-key") ?? ""; }
-  protected get endpoint() { return this.getAttribute("endpoint") ?? undefined; }
+  protected get siteKey() {
+    return this.getAttribute("site-key") ?? "";
+  }
+  protected get endpoint() {
+    return this.getAttribute("endpoint") ?? undefined;
+  }
   protected abstract load(generation: number): Promise<void>;
   frame(): HTMLElement {
     const frame = document.createElement("section");
@@ -89,29 +95,42 @@ abstract class GalleryElement extends HTMLElementBase {
     this.root?.replaceChildren(style, frame);
     return frame;
   }
-  protected loading() { const frame = this.frame(); frame.className = "state"; frame.textContent = "Loading gallery…"; }
+  protected loading() {
+    const frame = this.frame();
+    frame.className = "state";
+    frame.textContent = "Loading gallery…";
+  }
   /** Missing or unpublished content: show nothing to visitors, tell the owner in the console. */
   protected hideMissing(widget: string, slug: string) {
     this.root?.replaceChildren();
     this.hidden = true;
     warnMissingContent(widget, slug);
   }
-  protected fail(error: unknown) { const frame = this.frame(); frame.className = "state error"; frame.textContent = error instanceof Error ? error.message : "Gallery unavailable"; }
+  protected fail(error: unknown) {
+    const frame = this.frame();
+    frame.className = "state error";
+    frame.textContent = error instanceof Error ? error.message : "Gallery unavailable";
+  }
   async brand(frame: HTMLElement) {
     try {
       const config = await fetchSiteConfig({ siteKey: this.siteKey, endpoint: this.endpoint });
       if (!config?.showPoweredBy || !frame.isConnected) return;
-      const footer = document.createElement("footer"); footer.className = "powered";
-      const link = document.createElement("a"); link.href = POWERED_BY_URL; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = POWERED_BY_LABEL;
-      footer.append(link); frame.append(footer);
-    } catch { /* Paid sites must never be branded on an uncertain response. */ }
+      const footer = document.createElement("footer");
+      footer.className = "powered";
+      const link = document.createElement("a");
+      link.href = POWERED_BY_URL;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = POWERED_BY_LABEL;
+      footer.append(link);
+      frame.append(footer);
+    } catch {
+      /* Paid sites must never be branded on an uncertain response. */
+    }
   }
 }
 
-async function fetchAllGalleries(
-  siteKey: string,
-  endpoint?: string,
-): Promise<GallerySummary[]> {
+async function fetchAllGalleries(siteKey: string, endpoint?: string): Promise<GallerySummary[]> {
   const galleries: GallerySummary[] = [];
   let after: string | undefined;
   do {
@@ -124,12 +143,20 @@ async function fetchAllGalleries(
 
 function renderGallery(host: GalleryElement, gallery: JamwidgetsGallery, initialTag?: string): HTMLElement {
   const frame = host.frame();
-  const head = document.createElement("header"); head.className = "head";
-  const title = document.createElement("h2"); title.textContent = gallery.title; head.append(title);
-  if (gallery.description) { const description = document.createElement("p"); description.textContent = gallery.description; head.append(description); }
+  const head = document.createElement("header");
+  head.className = "head";
+  const title = document.createElement("h2");
+  title.textContent = gallery.title;
+  head.append(title);
+  if (gallery.description) {
+    const description = document.createElement("p");
+    description.textContent = gallery.description;
+    head.append(description);
+  }
   frame.append(head);
   const allTags = [...new Set(gallery.photos.flatMap((photo) => photo.tags))].sort();
-  const grid = document.createElement("div"); grid.className = "grid";
+  const grid = document.createElement("div");
+  grid.className = "grid";
   let active = initialTag ?? "";
   const draw = () => {
     grid.replaceChildren();
@@ -141,44 +168,81 @@ function renderGallery(host: GalleryElement, gallery: JamwidgetsGallery, initial
         (control as HTMLButtonElement).type = "button";
         control.addEventListener("click", () => openViewer(frame, photo, gallery.decorative));
       }
-      control.className = "photo"; control.append(image(photo, undefined, gallery.decorative));
+      control.className = "photo";
+      control.append(image(photo, undefined, gallery.decorative));
       figure.append(control);
-      if (photo.caption) { const caption = document.createElement("figcaption"); caption.textContent = photo.caption; figure.append(caption); }
+      if (photo.caption) {
+        const caption = document.createElement("figcaption");
+        caption.textContent = photo.caption;
+        figure.append(caption);
+      }
       grid.append(figure);
     }
   };
   if (allTags.length) {
-    const tags = document.createElement("nav"); tags.className = "tags"; tags.setAttribute("aria-label", "Filter photos");
+    const tags = document.createElement("nav");
+    tags.className = "tags";
+    tags.setAttribute("aria-label", "Filter photos");
     for (const value of ["", ...allTags]) {
-      const button = document.createElement("button"); button.type = "button"; button.className = "tag"; button.textContent = value || "All";
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "tag";
+      button.textContent = value || "All";
       button.setAttribute("aria-pressed", String(active === value));
-      button.addEventListener("click", () => { active = value; for (const item of tags.querySelectorAll("button")) item.setAttribute("aria-pressed", String(item === button)); draw(); });
+      button.addEventListener("click", () => {
+        active = value;
+        for (const item of tags.querySelectorAll("button")) item.setAttribute("aria-pressed", String(item === button));
+        draw();
+      });
       tags.append(button);
     }
     frame.append(tags);
   }
-  frame.append(grid); draw(); return frame;
+  frame.append(grid);
+  draw();
+  return frame;
 }
 
 function openViewer(frame: HTMLElement, photo: GalleryPhoto, galleryDecorative = false) {
   const dialog = document.createElement("dialog");
-  const close = document.createElement("button"); close.type = "button"; close.className = "close"; close.ariaLabel = "Close photo"; close.textContent = "×"; close.addEventListener("click", () => dialog.close());
-  const full = image(photo, undefined, galleryDecorative); full.loading = "eager"; full.sizes = "100vw"; dialog.append(close, full);
-  if (photo.caption) { const caption = document.createElement("div"); caption.className = "viewer-caption"; caption.textContent = photo.caption; dialog.append(caption); }
-  dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.close(); });
-  dialog.addEventListener("close", () => dialog.remove()); frame.append(dialog); dialog.showModal();
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "close";
+  close.ariaLabel = "Close photo";
+  close.textContent = "×";
+  close.addEventListener("click", () => dialog.close());
+  const full = image(photo, undefined, galleryDecorative);
+  full.loading = "eager";
+  full.sizes = "100vw";
+  dialog.append(close, full);
+  if (photo.caption) {
+    const caption = document.createElement("div");
+    caption.className = "viewer-caption";
+    caption.textContent = photo.caption;
+    dialog.append(caption);
+  }
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+  dialog.addEventListener("close", () => dialog.remove());
+  frame.append(dialog);
+  dialog.showModal();
 }
 
 export class JamwidgetsGalleryElement extends GalleryElement {
   protected async load(generation: number) {
     try {
-      const slug = this.getAttribute("slug"); if (!slug || !this.siteKey) throw new Error("site-key and slug are required");
+      const slug = this.getAttribute("slug");
+      if (!slug || !this.siteKey) throw new Error("site-key and slug are required");
       const tag = this.getAttribute("tag") ?? undefined;
       const gallery = await fetchGallery({ siteKey: this.siteKey, endpoint: this.endpoint, slug, tag });
       if (!this.isCurrent(generation)) return;
       if (!gallery) return this.hideMissing("Gallery", slug);
-      const frame = renderGallery(this, gallery, tag); await this.brand(frame);
-    } catch (error) { if (this.isCurrent(generation)) this.fail(error); }
+      const frame = renderGallery(this, gallery, tag);
+      await this.brand(frame);
+    } catch (error) {
+      if (this.isCurrent(generation)) this.fail(error);
+    }
   }
 }
 
@@ -217,37 +281,71 @@ export class JamwidgetsGalleryIndexElement extends GalleryElement {
       const linked = this.hasAttribute("deep-link") ? new URL(location.href).searchParams.get("gallery") : null;
       if (linked) await this.showGallery(linked, galleries, false, generation);
       else await this.showIndex(galleries, generation);
-    } catch (error) { if (this.isCurrent(generation)) this.fail(error); }
+    } catch (error) {
+      if (this.isCurrent(generation)) this.fail(error);
+    }
   }
   private async showIndex(galleries: GallerySummary[], expectedGeneration = this.currentGeneration) {
     if (!this.isCurrent(expectedGeneration)) return;
-    const frame = this.frame(); const index = document.createElement("div"); index.className = "index";
+    const frame = this.frame();
+    const index = document.createElement("div");
+    index.className = "index";
     for (const gallery of galleries) {
-      const card = document.createElement("button"); card.type = "button"; card.className = "card";
-      if (gallery.cover) { const cover = document.createElement("span"); cover.className = "cover"; cover.append(image(gallery.cover, undefined, gallery.decorative)); card.append(cover); }
-      const copy = document.createElement("span"); copy.className = "card-copy"; const title = document.createElement("strong"); title.textContent = gallery.title;
-      const count = document.createElement("small"); count.textContent = `${gallery.photoCount} photo${gallery.photoCount === 1 ? "" : "s"}`; copy.append(title, count); card.append(copy);
-      card.addEventListener("click", () => void this.showGallery(gallery.slug, galleries, true, this.advanceGeneration())); index.append(card);
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "card";
+      if (gallery.cover) {
+        const cover = document.createElement("span");
+        cover.className = "cover";
+        cover.append(image(gallery.cover, undefined, gallery.decorative));
+        card.append(cover);
+      }
+      const copy = document.createElement("span");
+      copy.className = "card-copy";
+      const title = document.createElement("strong");
+      title.textContent = gallery.title;
+      const count = document.createElement("small");
+      count.textContent = `${gallery.photoCount} photo${gallery.photoCount === 1 ? "" : "s"}`;
+      copy.append(title, count);
+      card.append(copy);
+      card.addEventListener("click", () => void this.showGallery(gallery.slug, galleries, true, this.advanceGeneration()));
+      index.append(card);
     }
-    frame.append(index); await this.brand(frame);
+    frame.append(index);
+    await this.brand(frame);
   }
-  private async showGallery(
-    slug: string,
-    galleries: GallerySummary[],
-    updateHistory: boolean,
-    expectedGeneration?: number,
-  ) {
+  private async showGallery(slug: string, galleries: GallerySummary[], updateHistory: boolean, expectedGeneration?: number) {
     try {
       const gallery = await fetchGallery({ siteKey: this.siteKey, endpoint: this.endpoint, slug });
       if (expectedGeneration !== undefined && !this.isCurrent(expectedGeneration)) return;
       if (!gallery) {
-        if (this.hasAttribute("deep-link")) { const url = new URL(location.href); url.searchParams.delete("gallery"); history.replaceState({}, "", url); }
+        if (this.hasAttribute("deep-link")) {
+          const url = new URL(location.href);
+          url.searchParams.delete("gallery");
+          history.replaceState({}, "", url);
+        }
         await this.showIndex(galleries, expectedGeneration);
         return;
       }
-      const frame = renderGallery(this, gallery); const back = document.createElement("button"); back.type = "button"; back.className = "back"; back.textContent = "← All galleries";
-      back.addEventListener("click", () => { if (this.hasAttribute("deep-link")) { const url = new URL(location.href); url.searchParams.delete("gallery"); history.pushState({}, "", url); } void this.showIndex(galleries, this.advanceGeneration()); }); frame.prepend(back);
-      if (updateHistory && this.hasAttribute("deep-link")) { const url = new URL(location.href); url.searchParams.set("gallery", slug); history.pushState({}, "", url); }
+      const frame = renderGallery(this, gallery);
+      const back = document.createElement("button");
+      back.type = "button";
+      back.className = "back";
+      back.textContent = "← All galleries";
+      back.addEventListener("click", () => {
+        if (this.hasAttribute("deep-link")) {
+          const url = new URL(location.href);
+          url.searchParams.delete("gallery");
+          history.pushState({}, "", url);
+        }
+        void this.showIndex(galleries, this.advanceGeneration());
+      });
+      frame.prepend(back);
+      if (updateHistory && this.hasAttribute("deep-link")) {
+        const url = new URL(location.href);
+        url.searchParams.set("gallery", slug);
+        history.pushState({}, "", url);
+      }
       await this.brand(frame);
     } catch (error) {
       if (expectedGeneration === undefined || this.isCurrent(expectedGeneration)) this.fail(error);
@@ -258,14 +356,32 @@ export class JamwidgetsGalleryIndexElement extends GalleryElement {
 export class JamwidgetsRandomPhotoElement extends GalleryElement {
   protected async load(generation: number) {
     try {
-      const slug = this.getAttribute("slug"); if (!slug || !this.siteKey) throw new Error("site-key and slug are required");
+      const slug = this.getAttribute("slug");
+      if (!slug || !this.siteKey) throw new Error("site-key and slug are required");
       const seed = this.getAttribute("seed") ?? globalThis.crypto?.randomUUID?.() ?? String(Date.now());
-      const photo = await fetchRandomPhoto({ siteKey: this.siteKey, endpoint: this.endpoint, slug, tag: this.getAttribute("tag") ?? undefined, seed });
+      const photo = await fetchRandomPhoto({
+        siteKey: this.siteKey,
+        endpoint: this.endpoint,
+        slug,
+        tag: this.getAttribute("tag") ?? undefined,
+        seed,
+      });
       if (!this.isCurrent(generation)) return;
       if (!photo) return this.hideMissing("Random photo from gallery", slug);
-      const frame = this.frame(); const figure = document.createElement("figure"); figure.className = "random"; figure.append(image(photo));
-      if (photo.caption) { const caption = document.createElement("figcaption"); caption.textContent = photo.caption; figure.append(caption); } frame.append(figure); await this.brand(frame);
-    } catch (error) { if (this.isCurrent(generation)) this.fail(error); }
+      const frame = this.frame();
+      const figure = document.createElement("figure");
+      figure.className = "random";
+      figure.append(image(photo));
+      if (photo.caption) {
+        const caption = document.createElement("figcaption");
+        caption.textContent = photo.caption;
+        figure.append(caption);
+      }
+      frame.append(figure);
+      await this.brand(frame);
+    } catch (error) {
+      if (this.isCurrent(generation)) this.fail(error);
+    }
   }
 }
 

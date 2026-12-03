@@ -1,9 +1,4 @@
-import {
-  API_PATH,
-  DEFAULT_ENDPOINT,
-  getConfigFromMeta,
-  type JamwidgetsConfig,
-} from "./index.js";
+import { API_PATH, DEFAULT_ENDPOINT, getConfigFromMeta, type JamwidgetsConfig } from "./index.js";
 import { getSessionId } from "./attribution.js";
 
 export interface TrackPageviewOptions extends Partial<JamwidgetsConfig> {

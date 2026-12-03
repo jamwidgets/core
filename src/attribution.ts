@@ -7,10 +7,18 @@ export function getSessionId(): string {
   if (typeof window === "undefined") return generateUUID();
   let id = "";
   let storageBlocked = false;
-  try { id = sessionStorage.getItem(SESSION_KEY) || ""; } catch { storageBlocked = true; }
+  try {
+    id = sessionStorage.getItem(SESSION_KEY) || "";
+  } catch {
+    storageBlocked = true;
+  }
   if (id) return id;
   id = fallbackSessionId ?? generateUUID();
-  try { sessionStorage.setItem(SESSION_KEY, id); } catch { storageBlocked = true; }
+  try {
+    sessionStorage.setItem(SESSION_KEY, id);
+  } catch {
+    storageBlocked = true;
+  }
   fallbackSessionId = storageBlocked ? id : null;
   return id;
 }

@@ -129,17 +129,11 @@ const RETRY_AFTER_CAP_MS = 2000;
  * Retry-After delay (capped at 2s, 1s if unstated). The server refuses a
  * rate-limited request before doing any work, so retrying a write is safe.
  */
-export async function widgetFetch(
-  input: string | URL,
-  init?: RequestInit,
-): Promise<Response> {
+export async function widgetFetch(input: string | URL, init?: RequestInit): Promise<Response> {
   const response = await fetch(input, init);
   if (response.status !== 429) return response;
   const seconds = Number(response.headers.get("Retry-After"));
-  const delay =
-    Number.isFinite(seconds) && seconds > 0
-      ? Math.min(seconds * 1000, RETRY_AFTER_CAP_MS)
-      : 1000;
+  const delay = Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds * 1000, RETRY_AFTER_CAP_MS) : 1000;
   await new Promise((resolve) => setTimeout(resolve, delay));
   return fetch(input, init);
 }
@@ -174,16 +168,14 @@ export function getConfigFromMeta(): { siteKey: string; endpoint?: string } | nu
   }
 
   // Try new meta tag names first, fall back to legacy names
-  const siteKeyMeta = document.querySelector('meta[name="jamwidgets-site-key"]') ||
-                      document.querySelector('meta[name="seriph-site-key"]');
+  const siteKeyMeta = document.querySelector('meta[name="jamwidgets-site-key"]') || document.querySelector('meta[name="seriph-site-key"]');
   const siteKey = siteKeyMeta?.getAttribute("content");
 
   if (!siteKey) {
     return null;
   }
 
-  const endpointMeta = document.querySelector('meta[name="jamwidgets-endpoint"]') ||
-                       document.querySelector('meta[name="seriph-endpoint"]');
+  const endpointMeta = document.querySelector('meta[name="jamwidgets-endpoint"]') || document.querySelector('meta[name="seriph-endpoint"]');
   const endpoint = endpointMeta?.getAttribute("content") || undefined;
 
   return { siteKey, endpoint };
@@ -202,7 +194,7 @@ export function getSiteKey(config: JamwidgetsConfig): string {
   }
 
   throw new Error(
-    "siteKey is required. Either pass it as a prop or add <meta name=\"jamwidgets-site-key\" content=\"your-key\" /> to your document head."
+    'siteKey is required. Either pass it as a prop or add <meta name="jamwidgets-site-key" content="your-key" /> to your document head.',
   );
 }
 
@@ -213,7 +205,7 @@ export function resolveConfig(config: Partial<JamwidgetsConfig>): JamwidgetsConf
   const siteKey = config.siteKey || metaConfig?.siteKey;
   if (!siteKey) {
     throw new Error(
-      "siteKey is required. Either pass it as a prop or add <meta name=\"jamwidgets-site-key\" content=\"your-key\" /> to your document head."
+      'siteKey is required. Either pass it as a prop or add <meta name="jamwidgets-site-key" content="your-key" /> to your document head.',
     );
   }
 
@@ -253,10 +245,18 @@ export function getVisitorId(): string {
   if (typeof window === "undefined") return generateUUID();
   let visitorId = "";
   let storageBlocked = false;
-  try { visitorId = localStorage.getItem(VISITOR_STORAGE_KEY) || ""; } catch { storageBlocked = true; }
+  try {
+    visitorId = localStorage.getItem(VISITOR_STORAGE_KEY) || "";
+  } catch {
+    storageBlocked = true;
+  }
   if (visitorId) return visitorId;
   visitorId = fallbackVisitorId ?? generateUUID();
-  try { localStorage.setItem(VISITOR_STORAGE_KEY, visitorId); } catch { storageBlocked = true; }
+  try {
+    localStorage.setItem(VISITOR_STORAGE_KEY, visitorId);
+  } catch {
+    storageBlocked = true;
+  }
   fallbackVisitorId = storageBlocked ? visitorId : null;
   return visitorId;
 }
@@ -312,9 +312,7 @@ export function warnMissingContent(widget: string, slug: string): void {
   const key = `${widget}:${slug}`;
   if (warnedMissing.has(key)) return;
   warnedMissing.add(key);
-  console.warn(
-    `[jamwidgets] ${widget} "${slug}" was not found, so it is hidden. Create or publish it in the Jamwidgets dashboard.`,
-  );
+  console.warn(`[jamwidgets] ${widget} "${slug}" was not found, so it is hidden. Create or publish it in the Jamwidgets dashboard.`);
 }
 
 /** Get common headers for API requests */
@@ -539,9 +537,7 @@ export interface AddReactionOptions extends JamwidgetsConfig {
   reactionType?: string;
 }
 
-export async function addReaction(
-  options: AddReactionOptions
-): Promise<{ reactionType: string; count: number }> {
+export async function addReaction(options: AddReactionOptions): Promise<{ reactionType: string; count: number }> {
   const { endpoint, pageId, reactionType = "like" } = options;
   const siteKey = getSiteKey(options);
   const url = buildUrl(endpoint, `/reactions/${encodeURIComponent(pageId)}`);
@@ -568,9 +564,7 @@ export interface RemoveReactionOptions extends JamwidgetsConfig {
   reactionType?: string;
 }
 
-export async function removeReaction(
-  options: RemoveReactionOptions
-): Promise<{ reactionType: string; count: number }> {
+export async function removeReaction(options: RemoveReactionOptions): Promise<{ reactionType: string; count: number }> {
   const { endpoint, pageId, reactionType = "like" } = options;
   const siteKey = getSiteKey(options);
   const url = buildUrl(endpoint, `/reactions/${encodeURIComponent(pageId)}`);
@@ -1140,9 +1134,7 @@ export interface WaitlistState {
   error: Error | null;
 }
 
-export interface ControllerListener<T> {
-  (state: T): void;
-}
+export type ControllerListener<T> = (state: T) => void;
 
 /**
  * Headless controller for subscribe forms.
@@ -1430,7 +1422,7 @@ export class ReactionsController {
     try {
       const result = await removeReaction({ ...this.config, pageId: this.pageId, reactionType });
       this._state.counts[reactionType] = result.count;
-      this._state.userReactions = this._state.userReactions.filter(r => r !== reactionType);
+      this._state.userReactions = this._state.userReactions.filter((r) => r !== reactionType);
       this.notify();
     } catch (e) {
       const error = e instanceof Error ? e : new Error(String(e));
@@ -1550,11 +1542,7 @@ export class FeedbackController {
     }
   }
 
-  async submit(
-    type: FeedbackType,
-    content: string,
-    options?: { email?: string; pageUrl?: string }
-  ): Promise<SubmitFeedbackResponse> {
+  async submit(type: FeedbackType, content: string, options?: { email?: string; pageUrl?: string }): Promise<SubmitFeedbackResponse> {
     this._state = { status: "loading", message: null, error: null };
     this.notify();
 

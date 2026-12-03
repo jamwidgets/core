@@ -8,7 +8,7 @@ import * as core from "../src/index.js";
 // The widget API's OpenAPI document, regenerated from the Go server and kept
 // current by CI. Every request core makes must match it. The standalone
 // package mirror doesn't carry the server, so those checks run in the monorepo.
-const specPath = new URL("../../../go-server/openapi/openapi.json", import.meta.url);
+const specPath = new URL("../../../../api/jamwidgets.openapi.json", import.meta.url);
 const hasSpec = existsSync(specPath);
 type Schema = Record<string, unknown>;
 interface Operation {
@@ -59,9 +59,9 @@ interface Captured {
 }
 
 async function capture(call: () => Promise<unknown>): Promise<Captured> {
-  const fetch = vi.fn().mockResolvedValue(
-    new Response(JSON.stringify(okBody), { status: 200, headers: { "Content-Type": "application/json" } }),
-  );
+  const fetch = vi
+    .fn()
+    .mockResolvedValue(new Response(JSON.stringify(okBody), { status: 200, headers: { "Content-Type": "application/json" } }));
   vi.stubGlobal("fetch", fetch);
   await call();
   expect(fetch).toHaveBeenCalledTimes(1);
@@ -156,10 +156,7 @@ const calls: Array<[string, () => Promise<unknown>]> = [
   ["submitForm", () => core.submitForm({ ...config, formSlug: "contact", data: { email: "a@example.test" } })],
   ["fetchComments", () => core.fetchComments({ ...config, pageId: "/post" })],
   ["postComment", () => core.postComment({ ...config, pageId: "/post", authorName: "Ada", content: "Hi" })],
-  [
-    "postComment reply",
-    () => core.postComment({ ...config, pageId: "/post", authorName: "Ada", content: "Hi", parentId: "42" }),
-  ],
+  ["postComment reply", () => core.postComment({ ...config, pageId: "/post", authorName: "Ada", content: "Hi", parentId: "42" })],
   [
     "postComment spam fields",
     () =>
@@ -182,12 +179,10 @@ const calls: Array<[string, () => Promise<unknown>]> = [
   ["joinWaitlist", () => core.joinWaitlist({ ...config, email: "a@example.test", name: "Ada", source: "home" })],
   ["getViewCounts", () => core.getViewCounts({ ...config, pageId: "/post" })],
   ["recordView", () => core.recordView({ ...config, pageId: "/post" })],
-  ...(["bug", "feature", "general"] as const).map(
-    (type): [string, () => Promise<unknown>] => [
-      `submitFeedback ${type}`,
-      () => core.submitFeedback({ ...config, type, content: "Nice", email: "a@example.test", pageUrl: "/p" }),
-    ],
-  ),
+  ...(["bug", "feature", "general"] as const).map((type): [string, () => Promise<unknown>] => [
+    `submitFeedback ${type}`,
+    () => core.submitFeedback({ ...config, type, content: "Nice", email: "a@example.test", pageUrl: "/p" }),
+  ]),
   ["fetchPoll", () => core.fetchPoll({ ...config, slug: "favorite" })],
   ["votePoll", () => core.votePoll({ ...config, slug: "favorite", selectedOptions: ["alpha"] })],
   ["fetchAnnouncements", () => core.fetchAnnouncements(config)],
@@ -245,9 +240,16 @@ describe.skipIf(!hasSpec)("poll results modes", () => {
 
   it("PollWithResults covers every field the API requires", () => {
     const poll: core.PollWithResults = {
-      id: "3", slug: "s", question: "q", options: [{ id: "a", text: "A" }],
-      settings: { multiSelect: false, showResults: "afterVote" }, endsAt: null, isActive: true,
-      results: {}, totalVotes: 0, userVotes: null,
+      id: "3",
+      slug: "s",
+      question: "q",
+      options: [{ id: "a", text: "A" }],
+      settings: { multiSelect: false, showResults: "afterVote" },
+      endsAt: null,
+      isActive: true,
+      results: {},
+      totalVotes: 0,
+      userVotes: null,
     };
     const schema = resolve({ $ref: "#/components/schemas/PollWithResults" });
     expect(validate(poll, schema)).toEqual([]);
@@ -325,9 +327,7 @@ describe("postComment", () => {
   it("rejects a parent ID that is not a comment ID before sending", async () => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
-    await expect(
-      core.postComment({ ...config, pageId: "/p", authorName: "A", content: "B", parentId: "abc" }),
-    ).rejects.toThrow(/parentId/);
+    await expect(core.postComment({ ...config, pageId: "/p", authorName: "A", content: "B", parentId: "abc" })).rejects.toThrow(/parentId/);
     expect(fetch).not.toHaveBeenCalled();
   });
 

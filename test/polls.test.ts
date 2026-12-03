@@ -14,7 +14,10 @@ function poll(overrides: Partial<PollWithResults> = {}): PollWithResults {
     id: "3",
     slug: "favorite",
     question: "Favorite?",
-    options: [{ id: "alpha", text: "Alpha" }, { id: "beta", text: "Beta" }],
+    options: [
+      { id: "alpha", text: "Alpha" },
+      { id: "beta", text: "Beta" },
+    ],
     settings: { multiSelect: false, showResults: "afterVote" },
     endsAt: null,
     isActive: true,
@@ -28,9 +31,7 @@ function poll(overrides: Partial<PollWithResults> = {}): PollWithResults {
 function respond(...bodies: Array<{ status?: number; body: unknown }>) {
   const fetch = vi.fn();
   for (const { status = 200, body } of bodies) {
-    fetch.mockResolvedValueOnce(
-      new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } }),
-    );
+    fetch.mockResolvedValueOnce(new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } }));
   }
   vi.stubGlobal("fetch", fetch);
   return fetch;
@@ -65,25 +66,28 @@ describe("describePoll", () => {
 
   it("lets a visitor vote on an open poll they haven't voted on", () => {
     expect(describePoll(poll(), now)).toEqual({
-      hasVoted: false, isEnded: false, canVote: true, showResults: false, status: "",
+      hasVoted: false,
+      isEnded: false,
+      canVote: true,
+      showResults: false,
+      status: "",
     });
   });
 
   it("reports voted, closed and ended polls", () => {
-    expect(describePoll(poll({ userVotes: ["alpha"], results: { alpha: 1 }, totalVotes: 1 }), now))
-      .toMatchObject({ canVote: false, showResults: true, status: "Voted" });
+    expect(describePoll(poll({ userVotes: ["alpha"], results: { alpha: 1 }, totalVotes: 1 }), now)).toMatchObject({
+      canVote: false,
+      showResults: true,
+      status: "Voted",
+    });
     expect(describePoll(poll({ isActive: false }), now)).toMatchObject({ canVote: false, status: "Closed" });
-    expect(describePoll(poll({ endsAt: "2026-10-14T00:00:00Z" }), now))
-      .toMatchObject({ canVote: false, isEnded: true, status: "Ended" });
+    expect(describePoll(poll({ endsAt: "2026-10-14T00:00:00Z" }), now)).toMatchObject({ canVote: false, isEnded: true, status: "Ended" });
   });
 });
 
 describe("PollController", () => {
   it("shows counts after voting when the poll allows it", async () => {
-    respond(
-      { body: { poll_with_results: poll() } },
-      { body: { vote_response: { success: true, results: { alpha: 2 }, totalVotes: 2 } } },
-    );
+    respond({ body: { poll_with_results: poll() } }, { body: { vote_response: { success: true, results: { alpha: 2 }, totalVotes: 2 } } });
     const controller = new PollController(config, "favorite");
     await controller.fetch();
     await controller.vote(["alpha"]);
