@@ -641,6 +641,8 @@ export interface FetchPostsOptions extends JamwidgetsConfig, ServerReadOptions {
   tag?: string;
   /** Maximum number of posts to fetch (default: 500) */
   limit?: number;
+  /** Aborts the request, for example after a timeout */
+  signal?: AbortSignal;
 }
 
 export async function fetchPosts(options: FetchPostsOptions): Promise<JamwidgetsPost[]> {
@@ -656,6 +658,7 @@ export async function fetchPosts(options: FetchPostsOptions): Promise<Jamwidgets
 
   const response = await widgetFetch(url.toString(), {
     headers: { ...getHeaders(siteKey), ...serverReadHeaders(options) },
+    signal: options.signal,
   });
 
   if (!response.ok) {
@@ -1859,3 +1862,11 @@ export {
   initAnalytics,
   type TrackPageviewOptions,
 } from "./beacon.js";
+
+export {
+  createPostFeed,
+  PostsUnavailableError,
+  type PostFeed,
+  type PostFeedOptions,
+  type PostFeedReadOptions,
+} from "./post-feed.js";

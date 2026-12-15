@@ -232,6 +232,39 @@ const post = await fetchPost({
 });
 ```
 
+### Posts on a server-rendered site
+
+On a site that renders pages on request (Astro on demand, Next.js, any Node or
+edge server), keep one `createPostFeed` at module scope and read it in every
+request. New posts show within a minute, without a rebuild:
+
+```ts
+import { createPostFeed } from "@jamwidgets/core";
+
+export const feed = createPostFeed({ siteKey: "your-key" });
+
+// Every published post, newest first.
+const posts = await feed.posts();
+
+// One post, or null. A slug that isn't cached yet (a post published seconds
+// ago) is fetched again at once.
+const post = await feed.post("my-post");
+```
+
+- Posts are served from memory and refreshed in the background once they are
+  a minute old, so requests never wait on Jamwidgets after the first load.
+- If Jamwidgets can't be reached, the feed keeps serving the posts it has.
+  Before anything has loaded it waits up to 2 seconds, then throws
+  `PostsUnavailableError`: answer with a 503 and `Retry-After`, not an empty
+  page.
+- On serverless and edge hosts, pass the host's `waitUntil` so a background
+  refresh can finish after the response: `feed.posts({ waitUntil: after })` in
+  Next.js, `ctx.waitUntil.bind(ctx)` on Cloudflare.
+- Timings are options: `freshMs`, `waitMs`, `retryMs`, `timeoutMs`,
+  `missGapMs`, plus `onError` for failed fetches.
+
+Guide: https://jamwidgets.com/guides/server/
+
 ## Headless Controllers
 
 Controllers manage state without any DOM dependencies. Use them to build custom UI or integrate with any framework.
