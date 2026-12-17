@@ -6,6 +6,52 @@ export interface TrackPageviewOptions extends Partial<JamwidgetsConfig> {
   path?: string;
 }
 
+/** Where a page load came from, as the page-view beacon sends it. */
+export interface PageviewSource {
+  source?: string;
+  medium?: string;
+  campaign?: string;
+  referrer?: string;
+}
+
+/**
+ * Where a page load came from: the link's tags (utm_source, else ref;
+ * utm_medium; utm_campaign) and the host of a referrer on another site.
+ * Never the referrer's path or query, which can carry private values. The
+ * API decides which values it keeps; long ones are cut short here only so a
+ * stray parameter can't get the view refused.
+ */
+export function pageviewSource(href: string, referrer: string): PageviewSource {
+  const result: PageviewSource = {};
+  let here: URL;
+  try {
+    here = new URL(href);
+  } catch {
+    return result;
+  }
+  const tag = (name: string) => here.searchParams.get(name)?.trim().slice(0, 256) || undefined;
+  const source = tag("utm_source") ?? tag("ref");
+  if (source) result.source = source;
+  const medium = tag("utm_medium");
+  if (medium) result.medium = medium;
+  const campaign = tag("utm_campaign");
+  if (campaign) result.campaign = campaign;
+  try {
+    const from = new URL(referrer);
+    const host = from.hostname.toLowerCase();
+    const self = here.hostname.toLowerCase();
+    const sameSite = host === self || host.endsWith(`.${self}`) || self.endsWith(`.${host}`);
+    if ((from.protocol === "https:" || from.protocol === "http:") && host && !sameSite) result.referrer = host;
+  } catch {
+    // No referrer, or not a URL.
+  }
+  return result;
+}
+
+// Only a document's first page view says where the visitor came from: a
+// single-page app's later views share its referrer and landing link.
+let sourceSent = false;
+
 export function trackPageview(options: TrackPageviewOptions = {}): void {
   if (typeof window === "undefined") return;
 
@@ -16,12 +62,14 @@ export function trackPageview(options: TrackPageviewOptions = {}): void {
   const endpoint = options.endpoint || meta?.endpoint || DEFAULT_ENDPOINT;
   const url = `${endpoint.replace(/\/+$/, "")}${API_PATH}/e`;
   const path = options.path ?? window.location.pathname;
+  const source = sourceSent ? {} : pageviewSource(window.location.href, document.referrer);
+  sourceSent = true;
 
   try {
     void fetch(url, {
       method: "POST",
       headers: { "content-type": "application/json", "x-jamwidgets-key": siteKey },
-      body: JSON.stringify({ path, sessionId: getSessionId() }),
+      body: JSON.stringify({ path, sessionId: getSessionId(), ...source }),
       keepalive: true,
       mode: "cors",
       credentials: "omit",
