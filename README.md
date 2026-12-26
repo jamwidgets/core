@@ -16,7 +16,7 @@ This is the base package used by `@jamwidgets/astro`, `@jamwidgets/react`, and `
 ## Gallery elements
 
 ```html
-<script type="module" src="https://cdn.jsdelivr.net/npm/@jamwidgets/core@0.12.0/dist/gallery-elements.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/@jamwidgets/core@0.13.0/dist/gallery-elements.js"></script>
 <jamwidgets-gallery-index site-key="your-key" deep-link></jamwidgets-gallery-index>
 <jamwidgets-gallery site-key="your-key" slug="field-notes" tag="portraits"></jamwidgets-gallery>
 <jamwidgets-random-photo site-key="your-key" slug="field-notes" seed="homepage"></jamwidgets-random-photo>
@@ -102,6 +102,9 @@ await submitForm({
 Each call sends a new idempotency key. To retry the same submission without
 storing it twice, pass the same `requestId` again, or use `FormController`,
 which keeps the load time and retry key for you.
+
+In a page, `formValues(new FormData(form))` turns the form's fields into
+`data`. Ticked checkboxes that share a name become a list.
 
 ### Errors
 

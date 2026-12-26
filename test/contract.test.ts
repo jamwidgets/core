@@ -175,6 +175,7 @@ const calls: Array<[string, () => Promise<unknown>]> = [
   ["subscribe", () => core.subscribe({ ...config, email: "a@example.test" })],
   ["subscribe honeypot", () => core.subscribe({ ...config, email: "a@example.test", honeypot: "bot" })],
   ["fetchPosts", () => core.fetchPosts({ ...config, tag: "news", limit: 10 })],
+  ["fetchPosts, titles only", () => core.fetchPosts({ ...config, content: false })],
   ["fetchPost", () => core.fetchPost({ ...config, slug: "hello" })],
   ["joinWaitlist", () => core.joinWaitlist({ ...config, email: "a@example.test", name: "Ada", source: "home" })],
   ["getViewCounts", () => core.getViewCounts({ ...config, pageId: "/post" })],

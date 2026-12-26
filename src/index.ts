@@ -396,6 +396,21 @@ export interface SubmitFormOptions extends JamwidgetsConfig {
   requestId?: string;
 }
 
+/**
+ * A form's fields as `data` for `submitForm` or a form controller. Fields that
+ * share a name, such as a group of ticked checkboxes, become a list; a field
+ * on its own stays a string. A file is sent as its name only: Jamwidgets
+ * forms don't take uploads.
+ */
+export function formValues(form: FormData): Record<string, unknown> {
+  const values: Record<string, unknown> = {};
+  for (const name of new Set(form.keys())) {
+    const entries = form.getAll(name).map((entry) => (typeof entry === "string" ? entry : entry.name));
+    values[name] = entries.length > 1 ? entries : entries[0];
+  }
+  return values;
+}
+
 export async function submitForm(options: SubmitFormOptions): Promise<FormSubmitResponse> {
   const { endpoint, formSlug, data, formLoadTime, requestId } = options;
   const siteKey = getSiteKey(options);
@@ -641,6 +656,11 @@ export interface FetchPostsOptions extends JamwidgetsConfig, ServerReadOptions {
   tag?: string;
   /** Maximum number of posts to fetch (default: 500) */
   limit?: number;
+  /**
+   * Pass false for a list of titles: each post comes with an empty `content`
+   * and no `contentJson`, which makes the response far smaller (default: true)
+   */
+  content?: boolean;
   /** Aborts the request, for example after a timeout */
   signal?: AbortSignal;
 }
@@ -654,6 +674,9 @@ export async function fetchPosts(options: FetchPostsOptions): Promise<Jamwidgets
   url.searchParams.set("limit", String(limit));
   if (tag) {
     url.searchParams.set("tag", tag);
+  }
+  if (options.content === false) {
+    url.searchParams.set("content", "false");
   }
 
   const response = await widgetFetch(url.toString(), {
