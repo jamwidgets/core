@@ -54,6 +54,16 @@ describe("widgetFetch", () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
+  it("a write that can't reach the server says so plainly and keeps the cause", async () => {
+    const cause = new TypeError("Failed to fetch");
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(cause));
+
+    const failed = widgetFetch("https://jamwidgets.test/api/v1/feedback", { method: "POST" });
+    await expect(failed).rejects.toMatchObject({ message: "Couldn't send that. Check your connection and try again.", cause });
+    // A read keeps the error it got.
+    await expect(widgetFetch("https://jamwidgets.test/api/v1/posts")).rejects.toBe(cause);
+  });
+
   it("does not retry other statuses", async () => {
     const fetch = vi.fn().mockResolvedValue(response(500));
     vi.stubGlobal("fetch", fetch);

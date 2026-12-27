@@ -125,17 +125,31 @@ export type SeriphPost = JamwidgetsPost;
 const RETRY_AFTER_CAP_MS = 2000;
 
 /**
+ * fetch, but a write that never reached the server fails with words a visitor
+ * can read. Reads keep the original error, which is for the developer: they
+ * also run in builds and on servers.
+ */
+async function send(input: string | URL, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(input, init);
+  } catch (cause) {
+    if ((init?.method ?? "GET") === "GET") throw cause;
+    throw new Error("Couldn't send that. Check your connection and try again.", { cause });
+  }
+}
+
+/**
  * fetch for widget requests: a 429 is retried once after the server's
  * Retry-After delay (capped at 2s, 1s if unstated). The server refuses a
  * rate-limited request before doing any work, so retrying a write is safe.
  */
 export async function widgetFetch(input: string | URL, init?: RequestInit): Promise<Response> {
-  const response = await fetch(input, init);
+  const response = await send(input, init);
   if (response.status !== 429) return response;
   const seconds = Number(response.headers.get("Retry-After"));
   const delay = Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds * 1000, RETRY_AFTER_CAP_MS) : 1000;
   await new Promise((resolve) => setTimeout(resolve, delay));
-  return fetch(input, init);
+  return send(input, init);
 }
 
 /** Build full API URL from endpoint and path */
