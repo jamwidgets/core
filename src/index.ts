@@ -1395,6 +1395,8 @@ export class ReactionsController {
   private pageId: string;
   private listeners: Set<ControllerListener<ReactionsState>> = new Set();
   private _state: ReactionsState = { counts: {}, userReactions: [], status: "idle", error: null };
+  /** Every type added or removed here, in order: counts asked for before one don't know about it */
+  private changed: string[] = [];
 
   constructor(config: JamwidgetsConfig, pageId: string) {
     this.config = config;
@@ -1422,13 +1424,19 @@ export class ReactionsController {
   async fetch(): Promise<ReactionsState> {
     this._state = { ...this._state, status: "loading", error: null };
     this.notify();
+    const before = this.changed.length;
 
     try {
       const result = await fetchReactions({ ...this.config, pageId: this.pageId });
+      const since = this.changed.slice(before);
+      const { counts, userReactions } = this._state;
       this._state = {
         ...this._state,
-        counts: result.counts,
-        userReactions: result.userReactions,
+        counts: { ...result.counts, ...Object.fromEntries(since.map((type) => [type, counts[type]])) },
+        userReactions: [
+          ...result.userReactions.filter((type) => !since.includes(type)),
+          ...userReactions.filter((type) => since.includes(type)),
+        ],
         status: "success",
         error: null,
       };
@@ -1442,14 +1450,16 @@ export class ReactionsController {
     }
   }
 
+  private count(reactionType: string, count: number, userReactions: string[]) {
+    this.changed.push(reactionType);
+    this._state = { ...this._state, counts: { ...this._state.counts, [reactionType]: count }, userReactions, error: null };
+    this.notify();
+  }
+
   async add(reactionType: string = "like"): Promise<void> {
     try {
       const result = await addReaction({ ...this.config, pageId: this.pageId, reactionType });
-      this._state.counts[reactionType] = result.count;
-      if (!this._state.userReactions.includes(reactionType)) {
-        this._state.userReactions = [...this._state.userReactions, reactionType];
-      }
-      this.notify();
+      this.count(reactionType, result.count, [...this._state.userReactions.filter((r) => r !== reactionType), reactionType]);
     } catch (e) {
       const error = e instanceof Error ? e : new Error(String(e));
       this._state = { ...this._state, error };
@@ -1461,9 +1471,11 @@ export class ReactionsController {
   async remove(reactionType: string = "like"): Promise<void> {
     try {
       const result = await removeReaction({ ...this.config, pageId: this.pageId, reactionType });
-      this._state.counts[reactionType] = result.count;
-      this._state.userReactions = this._state.userReactions.filter((r) => r !== reactionType);
-      this.notify();
+      this.count(
+        reactionType,
+        result.count,
+        this._state.userReactions.filter((r) => r !== reactionType),
+      );
     } catch (e) {
       const error = e instanceof Error ? e : new Error(String(e));
       this._state = { ...this._state, error };
@@ -1482,6 +1494,9 @@ export class CommentsController {
   private pageId: string;
   private listeners: Set<ControllerListener<CommentsState>> = new Set();
   private _state: CommentsState = { comments: [], status: "idle", error: null };
+  private loads = 0;
+  /** The load whose list is shown: one asked for earlier that answers later never replaces it */
+  private shown = 0;
 
   constructor(config: JamwidgetsConfig, pageId: string) {
     this.config = config;
@@ -1508,7 +1523,10 @@ export class CommentsController {
   private async load(): Promise<Comment[]> {
     this._state = { ...this._state, status: "loading", error: null };
     this.notify();
+    const load = ++this.loads;
     const comments = await fetchComments({ ...this.config, pageId: this.pageId });
+    if (load < this.shown) return this._state.comments;
+    this.shown = load;
     this._state = { comments, status: "success", error: null };
     this.notify();
     return comments;
@@ -1808,6 +1826,7 @@ export class AnnouncementsController {
     try {
       await dismissAnnouncement({ ...this.config, announcementId });
       this._state.dismissed.add(announcementId);
+      this._state = { ...this._state, error: null };
       this.notify();
     } catch (e) {
       const error = e instanceof Error ? e : new Error(String(e));

@@ -81,6 +81,20 @@ describe("posting a comment", () => {
     expect(comments.getState()).toMatchObject({ status: "success", error: null, comments: [{ id: "1" }] });
   });
 
+  it("keeps the list loaded after it when an older one answers last", async () => {
+    let finish = (_: Response) => {};
+    server(
+      () => new Promise<Response>((resolve) => (finish = resolve)),
+      () => json(200, { comment_threads: [{ ...saved, replies: [] }] }),
+    );
+    const comments = new CommentsController(CONFIG, "post");
+    const first = comments.fetch();
+    await comments.post("Ada", "Hello");
+    finish(json(200, { comment_threads: [] }));
+    await first;
+    expect(comments.getState()).toMatchObject({ status: "success", comments: [{ id: "7" }] });
+  });
+
   it("still fails when the comment itself is refused", async () => {
     vi.stubGlobal("fetch", async () => json(400, { message: "Too long" }));
     const comments = new CommentsController(CONFIG, "post");
