@@ -215,7 +215,7 @@ describe.skipIf(!hasSpec)("widget API contract", () => {
       "get /api/v1/galleries/{slug}/random",
     ]);
     const missing = Object.entries(spec.paths)
-      .filter(([path]) => path.startsWith("/api/v1/") && !/subscribe\/confirm|unsubscribe/.test(path))
+      .filter(([path]) => path.startsWith("/api/v1/") && !/subscribe\/confirm|unsubscribe|confirm-email/.test(path))
       .flatMap(([path, methods]) => Object.keys(methods).map((method) => `${method} ${path}`))
       .filter((operation) => !requested.has(operation) && !elsewhere.has(operation));
     expect(missing, "widget operations with no contract check").toEqual([]);

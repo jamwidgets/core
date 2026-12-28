@@ -1505,16 +1505,19 @@ export class CommentsController {
     }
   }
 
-  /** Fetch comments from the server */
-  async fetch(): Promise<Comment[]> {
+  private async load(): Promise<Comment[]> {
     this._state = { ...this._state, status: "loading", error: null };
     this.notify();
+    const comments = await fetchComments({ ...this.config, pageId: this.pageId });
+    this._state = { comments, status: "success", error: null };
+    this.notify();
+    return comments;
+  }
 
+  /** Fetch comments from the server */
+  async fetch(): Promise<Comment[]> {
     try {
-      const comments = await fetchComments({ ...this.config, pageId: this.pageId });
-      this._state = { comments, status: "success", error: null };
-      this.notify();
-      return comments;
+      return await this.load();
     } catch (e) {
       const error = e instanceof Error ? e : new Error(String(e));
       this._state = { ...this._state, status: "error", error };
@@ -1524,8 +1527,9 @@ export class CommentsController {
   }
 
   async post(authorName: string, content: string, options?: { authorEmail?: string; parentId?: string | number }): Promise<Comment> {
+    let comment: Comment;
     try {
-      const comment = await postComment({
+      comment = await postComment({
         ...this.config,
         pageId: this.pageId,
         authorName,
@@ -1533,15 +1537,26 @@ export class CommentsController {
         authorEmail: options?.authorEmail,
         parentId: options?.parentId,
       });
-      // Reload to get updated tree structure
-      await this.fetch();
-      return comment;
     } catch (e) {
       const error = e instanceof Error ? e : new Error(String(e));
       this._state = { ...this._state, error };
       this.notify();
       throw error;
     }
+    const loaded = this._state.status === "success";
+    try {
+      // Reload to get updated tree structure
+      await this.load();
+    } catch {
+      // The comment is saved. An error here would have the visitor send it
+      // again, so the list stays as it was. Another load may have finished
+      // while this one ran: then its answer stands.
+      if (this._state.status === "loading") {
+        this._state = { ...this._state, status: loaded ? "success" : "idle", error: null };
+        this.notify();
+      }
+    }
+    return comment;
   }
 }
 

@@ -29,6 +29,28 @@ const styles = `
   .viewer-caption{padding:.7rem 1rem}.powered{margin-top:.8rem;text-align:center;font-size:.75rem}.powered a{color:color-mix(in srgb,currentColor 55%,transparent);text-decoration:none}
 `;
 
+/** One sheet for every gallery on the page, made when the first one is drawn. */
+let sheet: CSSStyleSheet | undefined;
+
+/**
+ * Styles a gallery with a constructed sheet, which a site's `style-src 'self'`
+ * allows; a <style> element is blocked there. It goes before the site's own
+ * sheets, so those still win.
+ */
+function adoptStyles(root: ShadowRoot): void {
+  try {
+    if (!sheet) {
+      const made = new CSSStyleSheet();
+      made.replaceSync(styles);
+      sheet = made;
+    }
+    if (!root.adoptedStyleSheets.includes(sheet)) root.adoptedStyleSheets = [sheet, ...root.adoptedStyleSheets];
+  } catch {
+    // No constructed sheets in this browser, or the element was moved to
+    // another document: it stays plain.
+  }
+}
+
 const HTMLElementBase = (globalThis.HTMLElement ?? class {}) as typeof HTMLElement;
 
 function image(photo: GalleryPhoto, className?: string, galleryDecorative = false): HTMLImageElement {
@@ -81,18 +103,58 @@ abstract class GalleryElement extends HTMLElementBase {
     return this.isConnected && generation === this.generation;
   }
 
-  protected get siteKey() {
+  // Solid and React 19 set what they are given as properties; the attributes
+  // stay the one place it is kept.
+  private reflect(name: string, value: unknown) {
+    if (value === undefined || value === null || value === false) this.removeAttribute(name);
+    else this.setAttribute(name, value === true ? "" : String(value));
+  }
+  get siteKey(): string {
     return this.getAttribute("site-key") ?? "";
   }
-  protected get endpoint() {
+  set siteKey(value: string) {
+    this.reflect("site-key", value);
+  }
+  get endpoint(): string | undefined {
     return this.getAttribute("endpoint") ?? undefined;
+  }
+  set endpoint(value: string | undefined) {
+    this.reflect("endpoint", value);
+  }
+  get slug(): string | undefined {
+    return this.getAttribute("slug") ?? undefined;
+  }
+  set slug(value: string | undefined) {
+    this.reflect("slug", value);
+  }
+  get tag(): string | undefined {
+    return this.getAttribute("tag") ?? undefined;
+  }
+  set tag(value: string | undefined) {
+    this.reflect("tag", value);
+  }
+  get seed(): string | undefined {
+    return this.getAttribute("seed") ?? undefined;
+  }
+  set seed(value: string | undefined) {
+    this.reflect("seed", value);
+  }
+  get deepLink(): boolean {
+    return this.hasAttribute("deep-link");
+  }
+  // Solid passes the attribute's "" along for yes.
+  set deepLink(value: boolean | "" | undefined) {
+    this.reflect("deep-link", value);
   }
   protected abstract load(generation: number): Promise<void>;
   frame(): HTMLElement {
-    const frame = document.createElement("section");
     const style = document.createElement("style");
     style.textContent = styles;
+    const frame = document.createElement("section");
     this.root?.replaceChildren(style, frame);
+    // Sites style galleries through this <style>, so the sheet is only for
+    // where the browser blocked it.
+    if (this.root && style.isConnected && style.sheet === null) adoptStyles(this.root);
     return frame;
   }
   protected loading() {
