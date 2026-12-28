@@ -1397,6 +1397,9 @@ export class ReactionsController {
   private _state: ReactionsState = { counts: {}, userReactions: [], status: "idle", error: null };
   /** Every type added or removed here, in order: counts asked for before one don't know about it */
   private changed: string[] = [];
+  private loads = 0;
+  /** The load whose counts are shown: one asked for earlier that answers or fails later changes nothing */
+  private shown = 0;
 
   constructor(config: JamwidgetsConfig, pageId: string) {
     this.config = config;
@@ -1425,9 +1428,12 @@ export class ReactionsController {
     this._state = { ...this._state, status: "loading", error: null };
     this.notify();
     const before = this.changed.length;
+    const load = ++this.loads;
 
     try {
       const result = await fetchReactions({ ...this.config, pageId: this.pageId });
+      if (load < this.shown) return this.getState();
+      this.shown = load;
       const since = this.changed.slice(before);
       const { counts, userReactions } = this._state;
       this._state = {
@@ -1443,6 +1449,7 @@ export class ReactionsController {
       this.notify();
       return this.getState();
     } catch (e) {
+      if (load < this.shown) return this.getState();
       const error = e instanceof Error ? e : new Error(String(e));
       this._state = { ...this._state, status: "error", error };
       this.notify();
@@ -1495,7 +1502,7 @@ export class CommentsController {
   private listeners: Set<ControllerListener<CommentsState>> = new Set();
   private _state: CommentsState = { comments: [], status: "idle", error: null };
   private loads = 0;
-  /** The load whose list is shown: one asked for earlier that answers later never replaces it */
+  /** The load whose list is shown: one asked for earlier that answers or fails later never replaces it */
   private shown = 0;
 
   constructor(config: JamwidgetsConfig, pageId: string) {
@@ -1524,7 +1531,10 @@ export class CommentsController {
     this._state = { ...this._state, status: "loading", error: null };
     this.notify();
     const load = ++this.loads;
-    const comments = await fetchComments({ ...this.config, pageId: this.pageId });
+    const comments = await fetchComments({ ...this.config, pageId: this.pageId }).catch((e) => {
+      if (load > this.shown) throw e;
+      return this._state.comments;
+    });
     if (load < this.shown) return this._state.comments;
     this.shown = load;
     this._state = { comments, status: "success", error: null };

@@ -34,6 +34,20 @@ it("a reaction added or removed while the counts load isn't undone by their answ
   expect(reactions.getState()).toMatchObject({ counts: { like: 9 }, userReactions: [] });
 });
 
+it("counts loaded since stay when an older load fails last", async () => {
+  const loads: { answer: (_: Response) => void; fail: (_: Error) => void }[] = [];
+  vi.stubGlobal("fetch", () => new Promise<Response>((answer, fail) => loads.push({ answer, fail })));
+  const reactions = new ReactionsController(CONFIG, "post");
+  const first = reactions.fetch();
+  const second = reactions.fetch();
+  await vi.waitFor(() => expect(loads).toHaveLength(2));
+  loads[1]?.answer(json(200, { reaction_counts_with_user: { counts: { like: 3 }, userReactions: [] } }));
+  await second;
+  loads[0]?.fail(new TypeError("Failed to fetch"));
+  await first;
+  expect(reactions.getState()).toMatchObject({ counts: { like: 3 }, status: "success", error: null });
+});
+
 it("a second try that works takes back the error of the first", async () => {
   let down = true;
   vi.stubGlobal("fetch", async () =>
